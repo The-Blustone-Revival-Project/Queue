@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS submissions(
 CREATE TRIGGER IF NOT EXISTS forget_submission AFTER DELETE ON jobs
 BEGIN DELETE FROM submissions WHERE id=OLD.id; END;
 CREATE TABLE IF NOT EXISTS counters(queue TEXT,event TEXT,n INTEGER NOT NULL,PRIMARY KEY(queue,event));
+CREATE TABLE IF NOT EXISTS heartbeat(id INTEGER PRIMARY KEY CHECK(id=1),tick INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS metadata(check_key BLOB NOT NULL);
 `
 
@@ -495,4 +496,19 @@ func (s *Store) Lookup(c context.Context, actor, q, id string) (Entry, error) {
 		return v, Missing
 	}
 	return v, e
+}
+
+// Heartbeat is used only by a split broker. API-only replicas must never
+// report healthy solely because the HTTP listener is alive.
+func (s *Store) Heartbeat(c context.Context) error {
+	_, err := s.db.ExecContext(c, "INSERT OR REPLACE INTO heartbeat VALUES(1,?)", s.now().Unix())
+	return err
+}
+func (s *Store) SchedulerReady(c context.Context) bool {
+	var tick int64
+	if s.db.QueryRowContext(c, "SELECT tick FROM heartbeat WHERE id=1").Scan(&tick) != nil {
+		return false
+	}
+	age := s.now().Unix() - tick
+	return age >= 0 && age < 10
 }

@@ -96,7 +96,12 @@ func main() {
 		r.Body.Close()
 		return
 	}
-	if e := run(); e != nil {
+	mode, ok := parseMode(os.Args[1:])
+	if !ok {
+		slog.Error("usage: queue [serve [--with-workers] | worker]")
+		os.Exit(2)
+	}
+	if e := run(mode); e != nil {
 		slog.Error("queue stopped", "error", e)
 		os.Exit(1)
 	}
@@ -107,15 +112,18 @@ func env(k, f string) string {
 	}
 	return f
 }
-func run() error {
+func run(mode executionMode) error {
 	dir := env("QUEUE_CONFIG", "/config")
 	cfg, e := config(dir + "/access.json")
 	if e != nil {
 		return fmt.Errorf("access configuration: %w", e)
 	}
-	tc, e := transport(dir)
-	if e != nil {
-		return e
+	var tc *tls.Config
+	if mode.api {
+		tc, e = transport(dir)
+		if e != nil {
+			return e
+		}
 	}
 	key, e := os.ReadFile(dir + "/data.key")
 	if e != nil {
@@ -130,10 +138,29 @@ func run() error {
 	defer stop()
 	var tick atomic.Int64
 	a := &api{store: store, principals: cfg.Principals, tick: &tick, contracts: cfg.Contracts}
-	if e = store.Tick(ctx); e != nil {
-		return e
+	// A split API reads the scheduler's durable heartbeat. Combined mode
+	// keeps this in memory so idle databases do not need heartbeat writes.
+	var lastBeat time.Time
+	advance := func() error {
+		if err := store.Tick(ctx); err != nil {
+			return err
+		}
+		if !mode.api && time.Since(lastBeat) >= 2*time.Second {
+			if err := store.Heartbeat(ctx); err != nil {
+				return err
+			}
+			lastBeat = time.Now()
+		}
+		tick.Store(time.Now().Unix())
+		return nil
 	}
-	tick.Store(time.Now().Unix())
+	if mode.workers {
+		if e = advance(); e != nil {
+			return e
+		}
+	} else {
+		a.tick = nil
+	}
 	health := http.NewServeMux()
 	health.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if !a.ready(r.Context()) {
@@ -146,15 +173,20 @@ func run() error {
 	server := &http.Server{Addr: env("QUEUE_ADDR", ":9443"), Handler: a.routes(), TLSConfig: tc, ReadTimeout: 10 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16384}
 	errs := make(chan error, 2)
 	go func() { errs <- local.ListenAndServe() }()
-	go func() { errs <- server.ListenAndServeTLS("", "") }()
-	slog.Info("queue started", "addr", server.Addr)
+	if mode.api {
+		go func() { errs <- server.ListenAndServeTLS("", "") }()
+	}
+	slog.Info("queue started", "api", mode.api, "workers", mode.workers)
 	timer := time.NewTicker(500 * time.Millisecond)
+	if !mode.workers {
+		timer.Stop()
+	}
 	defer timer.Stop()
 	var failed bool
 	for {
 		select {
 		case <-timer.C:
-			if err := store.Tick(ctx); err != nil {
+			if err := advance(); err != nil {
 				if !failed {
 					slog.Error("scheduler tick failed")
 				}
@@ -164,7 +196,6 @@ func run() error {
 					slog.Info("scheduler recovered")
 				}
 				failed = false
-				tick.Store(time.Now().Unix())
 			}
 		case e = <-errs:
 			stop()

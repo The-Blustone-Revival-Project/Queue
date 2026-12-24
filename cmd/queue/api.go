@@ -15,6 +15,7 @@ import (
 // Keep the HTTP contract independent of SQLite, including polling and authorization.
 type broker interface {
 	Ready(context.Context) error
+	SchedulerReady(context.Context) bool
 	Lookup(context.Context, string, string, string) (queue.Entry, error)
 	Submit(context.Context, string, string, string, queue.Request) (queue.Receipt, error)
 	Claim(context.Context, string, string, int) (*queue.Delivery, error)
@@ -31,6 +32,9 @@ type api struct {
 }
 
 func (a *api) ready(c context.Context) bool {
+	if a.tick == nil {
+		return a.store.SchedulerReady(c)
+	}
 	return time.Now().Unix()-a.tick.Load() < 10 && a.store.Ready(c) == nil
 }
 func (a *api) routes() http.Handler {

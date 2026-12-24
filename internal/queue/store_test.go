@@ -206,3 +206,22 @@ func TestExpiryPriorityAndDelay(t *testing.T) {
 		t.Fatal("late")
 	}
 }
+
+func TestSplitHeartbeat(t *testing.T) {
+	scheduler, now, path := fixture(t)
+	api, e := Open(path, make([]byte, 32), time.Hour)
+	check(t, e)
+	defer api.Close()
+	api.now = scheduler.now
+	if api.SchedulerReady(ctx) {
+		t.Fatal("fresh API reported a live scheduler")
+	}
+	check(t, scheduler.Heartbeat(ctx))
+	if !api.SchedulerReady(ctx) {
+		t.Fatal("did not see heartbeat")
+	}
+	*now = now.Add(10 * time.Second)
+	if api.SchedulerReady(ctx) {
+		t.Fatal("stale scheduler")
+	}
+}

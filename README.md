@@ -1,5 +1,7 @@
 # Blustone Queue
 
+[Execution modes](docs/execution-modes.md)
+
 A private Go service for durable work delivery and recurring schedules. A producer submits JSON. A worker claims one item, performs its own business transaction and acknowledges the lease. The broker never runs commands, evaluates payloads or contacts a destination supplied by a producer.
 
 **Delivery is at least once.** Use a stable operation ID in the consumer's transaction. A worker can crash after paying a reward and before acknowledging it.
