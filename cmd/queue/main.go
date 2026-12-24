@@ -177,6 +177,25 @@ func run(mode executionMode) error {
 		go func() { errs <- server.ListenAndServeTLS("", "") }()
 	}
 	slog.Info("queue started", "api", mode.api, "workers", mode.workers)
+	if mode.api && os.Getenv("QUEUE_LOG_METRICS") == "1" {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			ticker := time.NewTicker(time.Minute)
+			defer ticker.Stop()
+			for {
+				sample, cancel := context.WithTimeout(ctx, 3*time.Second)
+				logSnapshot(sample, store, a)
+				cancel()
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		}()
+		defer func() { stop(); <-done }()
+	}
 	timer := time.NewTicker(500 * time.Millisecond)
 	if !mode.workers {
 		timer.Stop()
@@ -223,4 +242,26 @@ func status(e error) int {
 	default:
 		return 503
 	}
+}
+
+// Sample independently of scheduler ticks, including when the broker is idle.
+// A failed query leaves a gap instead of reporting a misleading empty queue.
+func logSnapshot(ctx context.Context, store *queue.Store, a *api) {
+	snapshot, err := store.Snapshot(ctx)
+	if err != nil {
+		slog.Warn("queue metrics unavailable")
+		return
+	}
+	totals := map[string]int{}
+	for name, v := range snapshot {
+		for key, n := range v.Jobs {
+			totals[key] += n
+		}
+		slog.Info("queue counters", "queue", name, "waiting", v.Jobs["waiting"], "leased", v.Jobs["leased"], "dead", v.Jobs["dead"], "scheduled", v.Jobs["scheduled"], "done", v.Events["done"], "retries", v.Events["waiting"], "expired", v.Events["expired"], "failed", v.Events["dead"])
+	}
+	ready := 0
+	if a.ready(ctx) {
+		ready = 1
+	}
+	slog.Info("queue summary", "ready", ready, "waiting", totals["waiting"], "leased", totals["leased"], "dead", totals["dead"], "scheduled", totals["scheduled"])
 }

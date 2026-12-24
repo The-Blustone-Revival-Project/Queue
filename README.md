@@ -36,3 +36,12 @@ For this small deployment a single database keeps scheduling, leases and dedupli
 The core code lives in `internal/queue`, the private API in `cmd/queue`. Run `go test ./...` and `go vet ./...`. On systems with a supported C toolchain, also run `go test -race ./...`.
 
 No existing service switches to this queue automatically. The examples describe future integrations. The software is licensed under [GPL version 3](LICENSE).
+
+### Optional log metrics
+
+Set QUEUE_LOG_METRICS=1 on one API instance for a log-based dashboard.
+At startup and once per minute it emits a queue summary and per-queue counts
+for queues with jobs, schedules or counters. Waiting includes delayed jobs.
+Done, retries, expired and failed are cumulative events since database
+creation. Failed counts entries into dead letter. Missing samples are unknown.
+The default is off. The authenticated /metrics endpoint works either way.

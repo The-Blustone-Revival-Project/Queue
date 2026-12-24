@@ -225,3 +225,19 @@ func TestSplitHeartbeat(t *testing.T) {
 		t.Fatal("stale scheduler")
 	}
 }
+
+func TestSnapshotSeparatesEventsFromJobs(t *testing.T) {
+	s, clock, _ := fixture(t)
+	r := req()
+	r.Attempts = 3
+	put(t, s, "key", r)
+	claim(t, s)
+	*clock = clock.Add(time.Minute)
+	check(t, s.Tick(ctx))
+	snapshot, err := s.Snapshot(ctx)
+	check(t, err)
+	v := snapshot["q"]
+	if len(snapshot) != 1 || v.Jobs["waiting"] != 1 || v.Events["claimed"] != 1 || v.Events["waiting"] != 1 || v.Jobs["leased"] != 0 {
+		t.Fatal(snapshot)
+	}
+}

@@ -499,40 +499,67 @@ func (s *Store) List(c context.Context, q, kind, after string) ([]Entry, error) 
 	}
 	return out, rows.Err()
 }
-func (s *Store) Metrics(c context.Context) (string, error) {
+
+type Counts struct{ Jobs, Events map[string]int }
+
+// Snapshot keeps current job states separate from lifetime event counts.
+func (s *Store) Snapshot(c context.Context) (map[string]Counts, error) {
 	rows, e := s.db.QueryContext(c, "SELECT queue,state,count(*) FROM jobs WHERE finished IS NULL GROUP BY queue,state UNION ALL SELECT queue,'scheduled',count(*) FROM schedules GROUP BY queue")
 	if e != nil {
-		return "", e
+		return nil, e
 	}
-	out := "# TYPE queue_jobs gauge\n"
+	out := map[string]Counts{}
+	get := func(q string) Counts {
+		if _, ok := out[q]; !ok {
+			out[q] = Counts{map[string]int{}, map[string]int{}}
+		}
+		return out[q]
+	}
 	for rows.Next() {
 		var q, k string
 		var n int
 		if e = rows.Scan(&q, &k, &n); e != nil {
 			rows.Close()
-			return "", e
+			return nil, e
 		}
-		out += fmt.Sprintf("queue_jobs{queue=%q,state=%q} %d\n", q, k, n)
+		get(q).Jobs[k] = n
 	}
 	rows.Close()
 	if rows.Err() != nil {
-		return "", rows.Err()
+		return nil, rows.Err()
 	}
 	rows, e = s.db.QueryContext(c, "SELECT queue,event,n FROM counters")
 	if e != nil {
-		return "", e
+		return nil, e
 	}
 	defer rows.Close()
-	out += "# TYPE queue_events_total counter\n"
 	for rows.Next() {
 		var q, k string
 		var n int
 		if e = rows.Scan(&q, &k, &n); e != nil {
-			return "", e
+			return nil, e
 		}
-		out += fmt.Sprintf("queue_events_total{queue=%q,event=%q} %d\n", q, k, n)
+		get(q).Events[k] = n
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) Metrics(c context.Context) (string, error) {
+	snapshot, err := s.Snapshot(c)
+	if err != nil {
+		return "", err
+	}
+	jobs := "# TYPE queue_jobs gauge\n"
+	events := "# TYPE queue_events_total counter\n"
+	for q, v := range snapshot {
+		for k, n := range v.Jobs {
+			jobs += fmt.Sprintf("queue_jobs{queue=%q,state=%q} %d\n", q, k, n)
+		}
+		for k, n := range v.Events {
+			events += fmt.Sprintf("queue_events_total{queue=%q,event=%q} %d\n", q, k, n)
+		}
+	}
+	return jobs + events, nil
 }
 
 // Lookup scopes receipts to the submitting identity, even for shared queues.
