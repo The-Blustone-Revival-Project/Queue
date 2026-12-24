@@ -9,6 +9,9 @@ Use the [HTTP contract](api.md) with POST /v1/{queue}/submit and an opaque Idemp
 | backup | scheduler | backup agent |
 | notification | PV | Chat |
 | account-export | PV | export worker |
+| export-chat | export worker | Chat |
+| export-world-4 | export worker | example world 4 |
+| export-results | broker only | export worker |
 | account-delete | PV | erasure coordinator |
 | account-delete-chat | erasure coordinator | Chat |
 | account-delete-world-4 | erasure coordinator | example world 4 |
@@ -21,13 +24,34 @@ These are logical identities. Replace local URI SANs before use outside the deve
 
 Choose a future first instant and a stable schedule key. Omit the three schedule fields for an immediate one-off. The worker owns backup configuration and credentials. The broker permits no command or path in this message.
 
+## Guild broadcasts
+
+The independent `broadcast` contract carries public events. Chat publishes
+developer messages and fixed world events. PV publishes maintenance
+transitions. Only Chat consumes. Apply the updated workflows configuration
+and grants before enabling either producer. Keep the DM queue separate.
+
+    {"payload":{"type":"notification.broadcast.v1","kind":"announcement","text":"Welcome to Blustone!"},"ttl_seconds":3600}
+    {"payload":{"type":"notification.broadcast.v1","kind":"maintenance_started","server_id":"4"},"ttl_seconds":300}
+
+Always set a positive TTL for broadcasts. Chat validates exact fields per
+kind and rejects private categories. Maintenance reminders also require
+maintenance_starts_at in UTC. Discord channel selection and receipts belong
+to Chat. The broker neither receives guild membership lists nor resolves
+player identities.
+
 ## Notification
 
-    {"payload":{"type":"notification.dm.v1","recipient_discord_id":"123","kind":"maintenance_reminder","server_id":"4","maintenance_starts_at":"2030-01-01T19:00:00Z"},"at":"2030-01-01T18:00:00Z","ttl_seconds":300}
+PV supplies its original 43-character notice_id and reuses it as the submit
+idempotency key. Chat requires this field for authorization against PV before
+delivery. It remains optional in the broker schema for older publishers.
+Only PV should publish. The examples below use synthetic IDs.
+
+    {"payload":{"type":"notification.dm.v1","notice_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","recipient_discord_id":"123","kind":"maintenance_reminder","server_id":"4","maintenance_starts_at":"2030-01-01T19:00:00Z"},"at":"2030-01-01T18:00:00Z","ttl_seconds":300}
 
 Here the message becomes eligible at 18:00 UTC and expires at 18:05. Set ttl_seconds individually when publishing. Omit it or use zero for no expiry. There is no Chat-wide default. For an immediate message, the broker uses the original submission time. An outbox relay should provide the original intended delivery instant in at so that relay downtime consumes the window. A duplicate key with a changed TTL returns 409.
 
-    {"payload":{"type":"notification.dm.v1","recipient_discord_id":"123","kind":"account_suspended"}}
+    {"payload":{"type":"notification.dm.v1","notice_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","recipient_discord_id":"123","kind":"account_suspended"}}
 
 Claim responses expose the absolute expires_ms when applicable. The separate until_ms is the lease deadline. Neither retries nor renewals extend expiry. An expired job cannot be claimed or redriven. The worker must recheck time and recipient preferences before sending. The broker cannot retract an external send already in progress.
 
@@ -41,11 +65,13 @@ The worker should allowlist supported kinds, check identifiers and calendar valu
 
 Use an opaque reference to a durable, authorized PV request. The worker verifies its status and resolves the account inside PV. Do not enqueue credentials, full exports or signed artifacts. Deletion must persist recipient-specific outbox entries before removing the mappings needed to reach those recipients. Use independent opaque keys for each downstream submission.
 
-    {"payload":{"type":"discord_user.erasure_requested.v1","discord_user_id":"123"}}
+    {"payload":{"type":"discord_user.erasure_requested.v1","discord_user_id":"123","event_id":"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG","created_at":"2026-12-01T01:02:03.123456789Z"}}
 
     {"payload":{"type":"player.erasure_requested.v1","pvid":"42"}}
 
-Only notifications allow nonzero TTL. Only backup allows recurrence. Nonexpiring work can reach the dead-letter queue after exhausting attempts. Operators must reconcile it. Acknowledging the parent confirms the coordinator's transaction, not completion by every recipient.
+Chat requires PV's stable event ID and original UTC cutoff to protect activity after deletion. Drain older Chat jobs before changing the contract. A world receives only the permanent player ID and event type. Never share its consumer certificate. PV tracks downstream receipts independently. Redrive failed work after correcting the cause, and reconcile unresolved receipts before the broker retention window expires.
+
+Notifications and export contribution jobs allow expiry. Deletion never expires. Only backup allows recurrence. Nonexpiring work can reach the dead-letter queue after exhausting attempts. Operators must reconcile it. Acknowledging the parent confirms the coordinator's transaction, not completion by every recipient.
 
 ## Local test
 

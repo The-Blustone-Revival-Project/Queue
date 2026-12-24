@@ -22,4 +22,8 @@ A queue has competing consumers. For fan-out publish one message per independent
 | Guild phases | Store expected phase, cycle and transition time in the world service. Enforce transitions there, including out-of-order recovery. |
 | Weekly rewards | Use catch_up and derive the intended period from scheduled_ms. A unique world, season and player ledger prevents duplicate awards even after timer replacement. |
 
-Keep PV's existing worker contracts and timers until the replacement is verified. During cutover, stop the old producer, drain or reconcile pending and leased work, enable the new producer from an explicit watermark and verify receipts. Avoid running two active schedulers for the same business operation. Keep a rollback checkpoint. No migration, production configuration, credentials or business workers are bundled here.
+PV and Chat now use the independent broker for all asynchronous delivery.
+Before upgrading, checkpoint the databases and stop all old writers and
+consumers. Pending PV outboxes retain their stable IDs and wait out old
+leases. Reconcile ambiguous sends and review blocked work. Verify the
+workflow grants, consume a synthetic job and check receipts before reopening. Avoid running two active schedulers for the same business operation. Keep a rollback checkpoint. No migration, production configuration, credentials or business workers are bundled here.

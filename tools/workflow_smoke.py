@@ -10,7 +10,7 @@ paths = [
     ("notification", "pv", "chat", {"type":"notification.dm.v1", "kind":"maintenance_reminder", "recipient_discord_id":"123"}),
     ("account-export", "pv", "export", {"type":"account.export.v1","request_id":"test-export"}),
     ("account-delete", "pv", "erasure", {"type":"account.delete.v1","request_id":"test-delete"}),
-    ("account-delete-chat","erasure","chat",{"type":"discord_user.erasure_requested.v1","discord_user_id":"123"}),
+    ("account-delete-chat","erasure","chat",{"type":"discord_user.erasure_requested.v1","discord_user_id":"123","event_id":"a"*43,"created_at":"2026-01-01T00:00:00Z"}),
     ("account-delete-world-4","erasure","world-4",{"type":"player.erasure_requested.v1","pvid":"42"}),
 ]
 for q, publisher, worker, payload in paths:

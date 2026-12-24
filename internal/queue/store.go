@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS submissions(
  PRIMARY KEY(actor,queue,k));
 CREATE TRIGGER IF NOT EXISTS forget_submission AFTER DELETE ON jobs
 BEGIN DELETE FROM submissions WHERE id=OLD.id; END;
+CREATE TABLE IF NOT EXISTS callbacks(id TEXT PRIMARY KEY,target TEXT NOT NULL,correlation TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS counters(queue TEXT,event TEXT,n INTEGER NOT NULL,PRIMARY KEY(queue,event));
 CREATE TABLE IF NOT EXISTS heartbeat(id INTEGER PRIMARY KEY CHECK(id=1),tick INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS metadata(check_key BLOB NOT NULL);
@@ -123,13 +124,16 @@ func (s *Store) open(q, id string, b []byte) ([]byte, error) {
 }
 
 type Request struct {
-	Payload  json.RawMessage `json:"payload"`
-	At       *time.Time      `json:"at,omitempty"`
-	Priority int             `json:"priority,omitempty"`
-	Attempts int             `json:"max_attempts,omitempty"`
-	TTL      int64           `json:"ttl_seconds,omitempty"`
-	Every    int64           `json:"every_seconds,omitempty"`
-	Policy   string          `json:"misfire,omitempty"`
+	ExpiresAt   *time.Time      `json:"expires_at,omitempty"`
+	Completion  string          `json:"completion_queue,omitempty"`
+	Correlation string          `json:"correlation_id,omitempty"`
+	Payload     json.RawMessage `json:"payload"`
+	At          *time.Time      `json:"at,omitempty"`
+	Priority    int             `json:"priority,omitempty"`
+	Attempts    int             `json:"max_attempts,omitempty"`
+	TTL         int64           `json:"ttl_seconds,omitempty"`
+	Every       int64           `json:"every_seconds,omitempty"`
+	Policy      string          `json:"misfire,omitempty"`
 }
 type Receipt struct {
 	ID     string `json:"id"`
@@ -140,6 +144,9 @@ const year = 366 * 86400
 
 func (s *Store) Submit(c context.Context, actor, q, key string, r Request) (out Receipt, err error) {
 	if !Name.MatchString(q) || !keyPattern.MatchString(key) || !json.Valid(r.Payload) || len(r.Payload) > 65536 || r.Priority < 0 || r.Priority > 9 || r.Attempts < 0 || r.Attempts > 30 || r.TTL < 0 || r.TTL > year || r.Every < 0 || r.Every > year {
+		return out, Invalid
+	}
+	if (r.Completion == "") != (r.Correlation == "") || (r.Completion != "" && (!Name.MatchString(r.Completion) || r.Completion == q || !keyPattern.MatchString(r.Correlation) || r.Every != 0)) || (r.ExpiresAt != nil && (r.TTL != 0 || r.Every != 0)) {
 		return out, Invalid
 	}
 	if r.Every == 0 {
@@ -196,7 +203,20 @@ func (s *Store) Submit(c context.Context, actor, q, key string, r Request) (out 
 		if r.Every > 0 {
 			_, e = t.Exec("INSERT INTO schedules VALUES(?,?,?,?,?,?,?,?,?)", out.ID, q, b, r.Priority, due, r.Every*1000, r.Policy, r.TTL*1000, r.Attempts)
 		} else {
-			e = insert(t, out.ID, q, b, r.Priority, due, r.TTL*1000, r.Attempts, "")
+			ttl := r.TTL * 1000
+			if r.ExpiresAt != nil {
+				end := r.ExpiresAt.UnixMilli()
+				if end <= due || end <= now || end > now+year*1000 {
+					return Invalid
+				}
+				ttl = end - due
+			}
+			if r.Completion != "" {
+				if _, e = t.Exec("INSERT INTO callbacks VALUES(?,?,?)", out.ID, r.Completion, r.Correlation); e != nil {
+					return e
+				}
+			}
+			e = insert(t, out.ID, q, b, r.Priority, due, ttl, r.Attempts, "")
 		}
 		return e
 	})
@@ -275,7 +295,7 @@ func (s *Store) Tick(c context.Context) error {
 			if e != nil {
 				return e
 			}
-			if e = finish(t, id, q, "retry", attempts, max, expires, now); e != nil {
+			if e = s.finish(t, id, q, "retry", attempts, max, expires, now); e != nil {
 				return e
 			}
 		}
@@ -352,13 +372,13 @@ func (s *Store) Settle(c context.Context, actor, q, id, token, action string) er
 			_, e = t.Exec("UPDATE jobs SET until_ms=? WHERE id=?", until, id)
 			return e
 		}
-		return finish(t, id, q, action, n, m, exp, now)
+		return s.finish(t, id, q, action, n, m, exp, now)
 	})
 }
 
 // Expiry beats retries. Acknowledgement and expiry remove content immediately.
 // Dead letters retain ciphertext until an authorized operator redrives or discards them.
-func finish(t *sql.Tx, id, q, action string, n, m int, exp, now int64) error {
+func (s *Store) finish(t *sql.Tx, id, q, action string, n, m int, exp, now int64) error {
 	state := "done"
 	var finished any = now
 	due := now
@@ -380,7 +400,32 @@ func finish(t *sql.Tx, id, q, action string, n, m int, exp, now int64) error {
 	if e != nil {
 		return e
 	}
+	if state != "waiting" {
+		if e = s.complete(t, id, state, now); e != nil {
+			return e
+		}
+	}
 	return count(t, q, state)
+}
+
+// Consume the callback in the same transaction as the first terminal
+// transition. Redriving a dead letter cannot reopen a finished workflow.
+func (s *Store) complete(tx *sql.Tx, id, state string, now int64) error {
+	var target, corr string
+	err := tx.QueryRow("DELETE FROM callbacks WHERE id=? RETURNING target,correlation", id).Scan(&target, &corr)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	outcome := map[string]string{"done": "completed", "expired": "expired", "dead": "failed", "discarded": "cancelled"}[state]
+	raw, err := json.Marshal(map[string]string{"type": "job.terminal.v1", "correlation_id": corr, "job_id": id, "outcome": outcome})
+	if err != nil {
+		return err
+	}
+	job := rand.Text()
+	return insert(tx, job, target, s.seal(target, job, raw), 0, now, 0, 30, "")
 }
 func (s *Store) Manage(c context.Context, q, id, action string) error {
 	return s.transaction(c, func(t *sql.Tx, now int64) error {
@@ -415,6 +460,11 @@ func (s *Store) Manage(c context.Context, q, id, action string) error {
 		}
 		if n != 1 {
 			return Missing
+		}
+		if action == "discard" {
+			if e = s.complete(t, id, "discarded", now); e != nil {
+				return e
+			}
 		}
 		return count(t, q, action)
 	})

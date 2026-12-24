@@ -10,11 +10,12 @@ import (
 // Contracts are optional, deployment-defined allowlists. The broker does not
 // interpret the business meaning of an action or resolve account references.
 type Contract struct {
-	Recurring bool              `json:"recurring"`
-	AllowTTL  bool              `json:"allow_ttl"`
-	Required  map[string]string `json:"required"`
-	Optional  map[string]string `json:"optional,omitempty"`
-	patterns  map[string]*regexp.Regexp
+	CompletionOnly bool              `json:"completion_only,omitempty"`
+	Recurring      bool              `json:"recurring"`
+	AllowTTL       bool              `json:"allow_ttl"`
+	Required       map[string]string `json:"required"`
+	Optional       map[string]string `json:"optional,omitempty"`
+	patterns       map[string]*regexp.Regexp
 }
 
 func (p *Contract) compile() error {
@@ -38,7 +39,7 @@ func (p *Contract) compile() error {
 }
 
 func (p Contract) accepts(r queue.Request) bool {
-	if (!p.Recurring && r.Every != 0) || (!p.AllowTTL && r.TTL != 0) {
+	if p.CompletionOnly || (r.ExpiresAt != nil && !p.AllowTTL) || (!p.Recurring && r.Every != 0) || (!p.AllowTTL && r.TTL != 0) {
 		return false
 	}
 	// Tokenize to reject duplicate fields and non-string values, including null.

@@ -79,3 +79,31 @@ POST /v1/example/admin/{id}/{action} with `{}`. Successful actions return 204.
 ## Errors
 
 Missing or untrusted certificates fail the TLS handshake. HTTP 403 means no grant. HTTP 400 means invalid input, 404 means missing, expired retention or inapplicable management action, 409 means submission conflict or stale lease, 503 means unavailable. Check status before parsing a body. Back off on service failures. Never turn a timeout into a fresh submission key.
+
+## One-time deadlines and completion events
+
+A one-time submission can specify `expires_at` as an absolute RFC 3339 UTC
+instant instead of ttl_seconds. It must follow both submission and scheduled
+start, within 366 days. Precision is milliseconds. Retry with the same key
+and identical body even after expiry to retrieve the original receipt.
+
+To request one terminal event, provide both `completion_queue` and
+`correlation_id`. Use a different queue whose contract has
+`completion_only: true`, with a consume grant for the original publisher.
+Direct submissions to this destination are rejected. Use a random opaque
+correlation value of 1–128 idempotency-key characters, never a player ID.
+Configure the complete workflow contracts on every broker process.
+
+    {"payload":{"type":"world.export.v1","part_id":"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG","pvid":"42"},"ttl_seconds":300,"completion_queue":"export-results","correlation_id":"sample-1"}
+
+The broker inserts an encrypted job in the same transaction as the first
+terminal transition. It contains only the following fields.
+
+    {"type":"job.terminal.v1","correlation_id":"sample-1","job_id":"example","outcome":"expired"}
+
+Outcomes are completed (ack), failed (attempts exhausted), expired (deadline)
+and cancelled (administrative discard). Redriving or discarding an already
+failed job does not create a second event. The event itself uses normal
+claim and acknowledgement, 30 attempts, no expiry and no recursive callbacks.
+Consumers must tolerate duplicate deliveries. Repeating schedules do not
+accept these options. Run the scheduler for deadline processing.

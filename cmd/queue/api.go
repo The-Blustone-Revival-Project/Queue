@@ -140,6 +140,11 @@ func (a *api) execute(r *http.Request, actor, q, role string) (any, error) {
 		if len(r.Header.Values("Idempotency-Key")) != 1 || decode(r.Body, &v) != nil {
 			return nil, queue.Invalid
 		}
+		// Completion destinations are dedicated broker-only queues. A
+		// publisher may receive outcomes only on its own consumer grant.
+		if v.Completion != "" && (!a.contracts[v.Completion].CompletionOnly || !slices.Contains(a.principals[actor].Consume, v.Completion)) {
+			return nil, queue.Invalid
+		}
 		if a.contracts != nil && !a.contracts[q].accepts(v) {
 			return nil, queue.Invalid
 		}
