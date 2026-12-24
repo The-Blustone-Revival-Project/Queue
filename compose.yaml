@@ -1,0 +1,25 @@
+services:
+  queue:
+    build: .
+    restart: unless-stopped
+    stop_grace_period: 40s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:19443:9443"
+    volumes:
+      - queue-data:/data
+      - ${QUEUE_CONFIG_DIR:-./.local/server}:/config:ro
+    healthcheck:
+      test: ["CMD", "/queue", "health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  queue-data: {}

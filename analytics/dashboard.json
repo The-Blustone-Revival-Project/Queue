@@ -1,0 +1,92 @@
+{
+  "uid": "queue",
+  "title": "Queue operations",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Scheduler readiness",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "queue-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "queue_ready"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Pending work and active timers",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "queue-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "queue_jobs"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Events per second",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "queue-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(queue_events_total[5m])"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Service log",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "queue-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"queue\"}"
+        }
+      ]
+    }
+  ]
+}

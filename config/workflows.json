@@ -1,0 +1,45 @@
+{
+  "retention_hours": 720,
+  "contracts": {
+    "backup": {
+      "recurring": true,
+      "required": {"type": "backup[.]run[.]v1"}
+    },
+    "notification": {
+      "allow_ttl": true,
+      "required": {
+        "type": "notification[.]dm[.]v1",
+        "recipient_discord_id": "[1-9][0-9]{0,19}",
+        "kind": "[a-z][a-z0-9_]{0,62}"
+      },
+      "optional": {
+        "server_id": "[1-9][0-9]{0,9}",
+        "maintenance_starts_at": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",
+        "resume_at": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
+      }
+    },
+    "account-export": {
+      "required": {"type": "account[.]export[.]v1", "request_id": "[A-Za-z0-9_-]{1,128}"}
+    },
+    "account-delete": {
+      "required": {"type": "account[.]delete[.]v1", "request_id": "[A-Za-z0-9_-]{1,128}"}
+    },
+    "account-delete-chat": {
+      "required": {"type": "discord_user[.]erasure_requested[.]v1", "discord_user_id": "[1-9][0-9]{0,19}"}
+    },
+    "account-delete-world-4": {
+      "required": {"type": "player[.]erasure_requested[.]v1", "pvid": "[1-9][0-9]{0,9}"}
+    }
+  },
+  "principals": {
+    "spiffe://local/scheduler": {"publish": ["backup"]},
+    "spiffe://local/backup": {"consume": ["backup"]},
+    "spiffe://local/pv": {"publish": ["notification", "account-export", "account-delete"]},
+    "spiffe://local/export": {"consume": ["account-export"]},
+    "spiffe://local/erasure": {"consume": ["account-delete"], "publish": ["account-delete-chat", "account-delete-world-4"]},
+    "spiffe://local/chat": {"consume": ["notification", "account-delete-chat"]},
+    "spiffe://local/world-4": {"consume": ["account-delete-world-4"]},
+    "spiffe://local/operator": {"manage": ["backup", "notification", "account-export", "account-delete", "account-delete-chat", "account-delete-world-4"]},
+    "spiffe://local/monitor": {"metrics": true}
+  }
+}

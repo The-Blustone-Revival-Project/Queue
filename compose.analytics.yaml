@@ -1,0 +1,32 @@
+services:
+  queue:
+    environment:
+      QUEUE_LOKI_URL: http://loki:3100/loki/api/v1/push
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=14d", "--storage.tsdb.path=/prometheus"]
+    volumes:
+      - ./analytics/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${QUEUE_MONITOR_DIR:-./.local/monitor}:/certs:ro
+      - metrics:/prometheus
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/queue.yaml"]
+    volumes:
+      - ./analytics/loki.yaml:/etc/loki/queue.yaml:ro
+      - logs:/loki
+  grafana:
+    image: grafana/grafana:13.4.0
+    ports: ["127.0.0.1:19300:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${QUEUE_GRAFANA_PASSWORD:?Set QUEUE_GRAFANA_PASSWORD}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - dashboards:/var/lib/grafana
+      - ./analytics/provisioning:/etc/grafana/provisioning:ro
+      - ./analytics/dashboard.json:/dashboards/queue.json:ro
+volumes:
+  metrics: {}
+  logs: {}
+  dashboards: {}

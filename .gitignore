@@ -1,0 +1,9 @@
+.local/
+*.db*
+*.exe
+*.pem
+*.key
+.env
+/queue
+
+__pycache__/

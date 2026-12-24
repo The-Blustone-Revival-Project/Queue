@@ -1,0 +1,9 @@
+{
+  "retention_hours": 720,
+  "principals": {
+    "spiffe://local/producer": {"publish": ["example"]},
+    "spiffe://local/worker": {"consume": ["example"]},
+    "spiffe://local/operator": {"manage": ["example"]},
+    "spiffe://local/monitor": {"metrics": true}
+  }
+}

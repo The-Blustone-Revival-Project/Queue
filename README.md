@@ -1,0 +1,36 @@
+# Blustone Queue
+
+A private Go service for durable work delivery and recurring schedules. A producer submits JSON. A worker claims one item, performs its own business transaction and acknowledges the lease. The broker never runs commands, evaluates payloads or contacts a destination supplied by a producer.
+
+**Delivery is at least once.** Use a stable operation ID in the consumer's transaction. A worker can crash after paying a reward and before acknowledging it.
+
+## Service queues
+
+Use the [workflow profile](docs/workflows.md) for backups, direct notifications with per-message expiry, account exports and recipient-isolated deletions. The example below instead exercises the generic broker.
+
+## Run a local example
+
+From a fresh checkout with Go 1.26+ and Docker Compose, run
+
+    go run ./tools/devcert
+    docker compose up -d --build --wait
+    python tools/smoke.py
+
+On Windows, use `py` for Python 3. The smoke test creates synthetic work in the empty example queue and deliberately exercises failure paths. Never run it against a live queue. The broker listens on https://127.0.0.1:19443 and requires a client certificate. The example creates separate producer, worker, operator and monitor identities in the ignored `.local` directory. The generator refuses to overwrite this directory. Certificates last three months. The test CA private key is discarded.
+
+Stop with `docker compose down`. The named volume survives. Keep the corresponding 32-byte data.key or the database will be unreadable. To restart the same setup, skip certificate generation.
+
+- [HTTP contract and examples](docs/api.md)
+- [Operations, security and monitoring](docs/operations.md)
+- [Integration plan and recovery examples](docs/integration.md)
+- [Access configuration](config/access.example.json)
+
+## Design
+
+One process owns a SQLite database on local persistent storage. Each claim, settlement and submission is transactional. The scheduler commits job creation and advancing the recurring cursor in the same transaction. A single connection serializes writes. Waiting HTTP requests release the database between polls. The HTTP layer consumes a broker interface, allowing a different implementation later.
+
+For this small deployment a single database keeps scheduling, leases and deduplication consistent without operating a second broker or a separate scheduler. A managed broker or clustered system is worth reconsidering if we need failover between machines, parallel writers or sustained high throughput. This implementation has no replica or automatic failover. A VM outage also stops its timers until recovery.
+
+The core code lives in `internal/queue`, the private API in `cmd/queue`. Run `go test ./...` and `go vet ./...`. On systems with a supported C toolchain, also run `go test -race ./...`.
+
+No existing service switches to this queue automatically. The examples describe future integrations. The software is licensed under [GPL version 3](LICENSE).

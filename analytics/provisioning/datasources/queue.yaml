@@ -1,0 +1,13 @@
+apiVersion: 1
+datasources:
+  - name: Queue metrics
+    type: prometheus
+    uid: queue-prom
+    url: http://prometheus:9090
+    access: proxy
+    isDefault: true
+  - name: Queue logs
+    type: loki
+    uid: queue-loki
+    url: http://loki:3100
+    access: proxy
