@@ -52,6 +52,10 @@
     "account-delete-chat": {
       "required": {"type": "discord_user[.]erasure_requested[.]v1", "discord_user_id": "[1-9][0-9]{0,19}", "event_id": "[A-Za-z0-9_-]{43}", "created_at": "[0-9T:.-]{19,29}Z"}
     },
+    "fixture-reset-world-4": {
+      "allow_ttl": true,
+      "required": {"type":"fixture[.]reset[.]v1","server_id":"4","pvid":"[1-9][0-9]{0,9}"}
+    },
     "account-delete-world-4": {
       "required": {"type": "player[.]erasure_requested[.]v1", "pvid": "[1-9][0-9]{0,9}"}
     }
@@ -62,9 +66,9 @@
     "spiffe://local/pv": {"publish": ["broadcast", "notification", "account-export", "account-delete"]},
     "spiffe://local/export": {"consume": ["account-export","export-results"], "publish":["export-chat","export-world-4"]},
     "spiffe://local/erasure": {"consume": ["account-delete"], "publish": ["account-delete-chat", "account-delete-world-4"]},
-    "spiffe://local/chat": {"publish": ["broadcast"], "consume": ["export-chat","broadcast", "notification", "account-delete-chat"]},
-    "spiffe://local/world-4": {"consume": ["export-world-4","account-delete-world-4"]},
-    "spiffe://local/operator": {"manage": ["export-chat","export-world-4","export-results","broadcast", "backup", "notification", "account-export", "account-delete", "account-delete-chat", "account-delete-world-4"]},
+    "spiffe://local/chat": {"publish": ["broadcast","fixture-reset-world-4"], "consume": ["export-chat","broadcast", "notification", "account-delete-chat"]},
+    "spiffe://local/world-4": {"consume": ["export-world-4","account-delete-world-4","fixture-reset-world-4"]},
+    "spiffe://local/operator": {"manage": ["fixture-reset-world-4","export-chat","export-world-4","export-results","broadcast", "backup", "notification", "account-export", "account-delete", "account-delete-chat", "account-delete-world-4"]},
     "spiffe://local/monitor": {"metrics": true}
   }
 }

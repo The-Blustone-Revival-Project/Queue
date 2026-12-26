@@ -15,8 +15,21 @@ Use the [HTTP contract](api.md) with POST /v1/{queue}/submit and an opaque Idemp
 | account-delete | PV | erasure coordinator |
 | account-delete-chat | erasure coordinator | Chat |
 | account-delete-world-4 | erasure coordinator | example world 4 |
+| fixture-reset-world-4 | Chat | Fixture World only, if enabled |
 
 These are logical identities. Replace local URI SANs before use outside the development environment. The operator manages jobs without receiving their payloads. Do not share a queue between unrelated recipients. Clone the world contract and grant a separate URI for each approved server. World 4 is an illustration only.
+
+## Optional Fixture World reset
+
+    {"payload":{"type":"fixture.reset.v1","server_id":"4","pvid":"42"},"ttl_seconds":300}
+
+Enable this **only for the test world**. Replace 4 in the queue name,
+server ID rule and grants with its registered world ID. Leave other world
+identities off this queue. Chat confirms the linked player in a private
+conversation. Its producer can check its own receipt. Never grant Chat
+publish access to account deletion. The world checks the ID, a maximum
+five-minute lifetime and the lease, and commits the job receipt with the
+save removal to protect a new game from redelivery. Do not schedule resets.
 
 ## Backup
 

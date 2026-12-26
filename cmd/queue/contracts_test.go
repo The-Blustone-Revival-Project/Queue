@@ -16,6 +16,12 @@ func TestWorkflowContracts(t *testing.T) {
 		ttl, every int64
 		pass       bool
 	}{
+		{"fixture-reset-world-4", `{"type":"fixture.reset.v1","server_id":"4","pvid":"42"}`, 300, 0, true},
+		{"fixture-reset-world-4", `{"type":"fixture.reset.v1","server_id":"1","pvid":"42"}`, 300, 0, false},
+		{"fixture-reset-world-4", `{"type":"fixture.reset.v1","server_id":"4","pvid":"42","discord_user_id":"123"}`, 300, 0, false},
+		{"fixture-reset-world-4", `{"type":"fixture.reset.v1","server_id":"4","pvid":"42"}`, 300, 60, false},
+		{"fixture-reset-world-4", `{"type":"player.erasure_requested.v1","pvid":"42"}`, 300, 0, false},
+		{"account-delete-world-4", `{"type":"fixture.reset.v1","server_id":"4","pvid":"42"}`, 0, 0, false},
 		{"backup", `{"type":"backup.run.v1"}`, 0, 86400, true},
 		{"account-delete", `{"type":"account.delete.v1","request_id":"abc"}`, 1, 0, false},
 		{"account-export", `{"type":"account.export.v1","request_id":"abc"}`, 0, 10, false},
