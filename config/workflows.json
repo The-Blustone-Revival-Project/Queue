@@ -35,6 +35,26 @@
       "completion_only": true,
       "required": {"type":"job[.]terminal[.]v1","job_id":"[A-Za-z0-9_-]+","outcome":"completed|expired|failed|cancelled","correlation_id":"[A-Za-z0-9_.:-]{1,128}"}
     },
+    "game-chat-revoke": {
+      "allow_ttl":true,
+      "required":{"type":"chat[.]revoke[.]v1","id":"[0-9a-f]{64}"}
+    },
+    "export-game-chat": {
+      "allow_ttl":true,
+      "required":{"type":"game_chat[.]export[.]v1","part_id":"[A-Za-z0-9_-]{43}","pvid":"[1-9][0-9]{0,9}"}
+    },
+    "account-delete-game-chat": {
+      "required":{"type":"game_chat[.]erase[.]v1","pvid":"[1-9][0-9]{0,9}"}
+    },
+    "guild-fuel-4": {
+      "allow_ttl":true,
+      "required":{"type":"guild[.]request_fuel[.]v1","world":"4","guild":"[1-9][0-9]{0,17}","membership":"[A-Za-z0-9_-]{1,100}","pvid":"[1-9][0-9]{0,9}"}
+    },
+    "guild-chat-4": {
+      "allow_ttl":true,
+      "required":{"type":"guild[.](expel|fuel)[.]v1","world":"4","guild":"[1-9][0-9]{0,17}","membership":"[A-Za-z0-9_-]{1,100}","pvid":"[1-9][0-9]{0,9}"},
+      "optional":{"requester":"[1-9][0-9]{0,9}","id":"[1-9][0-9]{0,17}","regdate":"[0-9]{1,12}","expdate":"[0-9]{1,12}","supports":"[0-9]{1,8}","supported":"[01]"}
+    },
     "export-chat": {
       "allow_ttl":true,
       "required":{"type":"chat.export.v1","part_id":"[A-Za-z0-9_-]{43}","discord_user_id":"[1-9][0-9]{0,19}"}
@@ -52,6 +72,10 @@
     "account-delete-chat": {
       "required": {"type": "discord_user[.]erasure_requested[.]v1", "discord_user_id": "[1-9][0-9]{0,19}", "event_id": "[A-Za-z0-9_-]{43}", "created_at": "[0-9T:.-]{19,29}Z"}
     },
+    "player-statistics-world-4": {
+      "allow_ttl": true,
+      "required": {"type":"player[.]statistics[.]v1","server_id":"4","pvid":"[1-9][0-9]{0,9}","revision":"[1-9][0-9]{0,18}","snapshot":"[A-Za-z0-9_-]+"}
+    },
     "fixture-reset-world-4": {
       "allow_ttl": true,
       "required": {"type":"fixture[.]reset[.]v1","server_id":"4","pvid":"[1-9][0-9]{0,9}"}
@@ -63,12 +87,14 @@
   "principals": {
     "spiffe://local/scheduler": {"publish": ["backup"]},
     "spiffe://local/backup": {"consume": ["backup"]},
-    "spiffe://local/pv": {"publish": ["broadcast", "notification", "account-export", "account-delete"]},
-    "spiffe://local/export": {"consume": ["account-export","export-results"], "publish":["export-chat","export-world-4"]},
-    "spiffe://local/erasure": {"consume": ["account-delete"], "publish": ["account-delete-chat", "account-delete-world-4"]},
-    "spiffe://local/chat": {"publish": ["broadcast","fixture-reset-world-4"], "consume": ["export-chat","broadcast", "notification", "account-delete-chat"]},
-    "spiffe://local/world-4": {"consume": ["export-world-4","account-delete-world-4","fixture-reset-world-4"]},
-    "spiffe://local/operator": {"manage": ["fixture-reset-world-4","export-chat","export-world-4","export-results","broadcast", "backup", "notification", "account-export", "account-delete", "account-delete-chat", "account-delete-world-4"]},
+    "spiffe://local/game-chat": {"publish":["guild-fuel-4"],"consume":["export-game-chat","account-delete-game-chat","game-chat-revoke","guild-chat-4"]},
+    "spiffe://local/session": {"publish":["game-chat-revoke"]},
+    "spiffe://local/pv": {"consume":["player-statistics-world-4"], "publish": ["game-chat-revoke","fixture-reset-world-4","broadcast", "notification", "account-export", "account-delete"]},
+    "spiffe://local/export": {"consume": ["account-export","export-results"], "publish":["export-game-chat","export-chat","export-world-4"]},
+    "spiffe://local/erasure": {"consume": ["account-delete"], "publish": ["account-delete-game-chat","account-delete-chat", "account-delete-world-4"]},
+    "spiffe://local/chat": {"publish": ["broadcast"], "consume": ["export-chat","broadcast", "notification", "account-delete-chat"]},
+    "spiffe://local/world-4": {"publish":["guild-chat-4","player-statistics-world-4"], "consume": ["guild-fuel-4","export-world-4","account-delete-world-4","fixture-reset-world-4"]},
+    "spiffe://local/operator": {"manage": ["guild-fuel-4","game-chat-revoke","export-game-chat","account-delete-game-chat","guild-chat-4","player-statistics-world-4","fixture-reset-world-4","export-chat","export-world-4","export-results","broadcast", "backup", "notification", "account-export", "account-delete", "account-delete-chat", "account-delete-world-4"]},
     "spiffe://local/monitor": {"metrics": true}
   }
 }

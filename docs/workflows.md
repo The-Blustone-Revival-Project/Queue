@@ -15,21 +15,28 @@ Use the [HTTP contract](api.md) with POST /v1/{queue}/submit and an opaque Idemp
 | account-delete | PV | erasure coordinator |
 | account-delete-chat | erasure coordinator | Chat |
 | account-delete-world-4 | erasure coordinator | example world 4 |
-| fixture-reset-world-4 | Chat | Fixture World only, if enabled |
+| fixture-reset-world-4 | PV | World 4, if enabled |
+| player-statistics-world-4 | World 4 | PV |
 
 These are logical identities. Replace local URI SANs before use outside the development environment. The operator manages jobs without receiving their payloads. Do not share a queue between unrelated recipients. Clone the world contract and grant a separate URI for each approved server. World 4 is an illustration only.
 
-## Optional Fixture World reset
+## Optional save reset
 
     {"payload":{"type":"fixture.reset.v1","server_id":"4","pvid":"42"},"ttl_seconds":300}
 
-Enable this **only for the test world**. Replace 4 in the queue name,
-server ID rule and grants with its registered world ID. Leave other world
-identities off this queue. Chat confirms the linked player in a private
-conversation. Its producer can check its own receipt. Never grant Chat
-publish access to account deletion. The world checks the ID, a maximum
+Use a separate contract and worker identity per participating world.
+Chat opens a private confirmation. PV rechecks eligibility and submits the
+job. Only PV may publish to reset queues. The world checks the ID, a maximum
 five-minute lifetime and the lease, and commits the job receipt with the
 save removal to protect a new game from redelivery. Do not schedule resets.
+
+## Player statistics
+
+Each participating world publishes to its own player-statistics-world-ID
+queue with a one-day TTL. Only PV consumes. The mandatory string fields
+are type (player.statistics.v1), server_id, pvid, revision and snapshot
+(unpadded base64url JSON). PV replaces the projection only for a newer
+revision. Retries, reordered deliveries and lease loss cannot add counts twice.
 
 ## Backup
 
@@ -103,3 +110,12 @@ Skip key generation on repeat runs. Use an empty isolated stack. The smoke test 
 ## Customization
 
 With contracts configured, every granted queue must have a contract. Required and optional maps contain whole-string Go regular expressions. Duplicate fields, missing required fields, non-string values and unrecognized fields fail submission. Patterns check shape only. Consumers must validate business rules. Configuration loads at startup. Changes apply to new submissions, so drain or explicitly migrate previously accepted jobs and schedules before changing a contract. Omitting the entire contracts map preserves generic JSON behavior.
+
+## Game Chat
+
+Keep game-chat-revoke, account-delete-game-chat and export-game-chat separate
+from Discord. Revocations contain opaque IDs. Privacy jobs identify players
+by PVID. Export data returns directly to PV over mTLS. Use guild-chat-N for
+world-to-chat events and guild-fuel-N for requests to world N. Duplicate
+the example permissions per world with its actual service identity and
+payload world constraint. See Game-Chat/docs/operations.md for field names.
