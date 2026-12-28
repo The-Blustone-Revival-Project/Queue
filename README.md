@@ -49,3 +49,12 @@ The default is off. The authenticated /metrics endpoint works either way.
 ## PV support
 
 The `pv-support-email` workflow accepts private support correspondence from PV. Its `require_expiry` contract requires an absolute `expires_at` deadline on every submission. No consumer is provisioned until an email worker is available. Do not grant Chat access.
+
+## Supply distributions
+
+The sample supply-world-4 contract allows PV to publish one world.supply.v1
+job per confirmed request. Only world 4 consumes it. Copy the contract
+and scope both ACLs and server_id per world. The producer sets a 300-second
+TTL. The payload contains an owner binding, audience (all or player),
+pvid (0 for all), fuel and free_manda as decimal strings. Acknowledgement
+means the world stored an offer. Players claim independently.

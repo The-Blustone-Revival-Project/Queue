@@ -26,6 +26,8 @@ func TestWorkflowContracts(t *testing.T) {
 		{"game-chat-revoke", `{"type":"chat.revoke.v1","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`, 600, 0, true},
 		{"player-statistics-world-4", `{"type":"player.statistics.v1","server_id":"4","pvid":"42","revision":"1","snapshot":"e30"}`, 86400, 0, true},
 		{"player-statistics-world-4", `{"type":"player.statistics.v1","server_id":"1","pvid":"42","revision":"1","snapshot":"e30"}`, 86400, 0, false},
+		{"supply-world-4", `{"type":"world.supply.v1","server_id":"4","audience":"all","pvid":"0","fuel":"1","free_manda":"0","authority":"abcdefghijklmnopqrstuvwxyz12345678901234567"}`, 300, 0, true},
+		{"supply-world-4", `{"type":"world.supply.v1","server_id":"1","audience":"all","pvid":"0","fuel":"1","free_manda":"0","authority":"abcdefghijklmnopqrstuvwxyz12345678901234567"}`, 300, 0, false},
 		{"fixture-reset-world-4", `{"type":"fixture.reset.v1","server_id":"4","pvid":"42"}`, 300, 0, true},
 		{"fixture-reset-world-4", `{"type":"fixture.reset.v1","server_id":"1","pvid":"42"}`, 300, 0, false},
 		{"fixture-reset-world-4", `{"type":"fixture.reset.v1","server_id":"4","pvid":"42","discord_user_id":"123"}`, 300, 0, false},
