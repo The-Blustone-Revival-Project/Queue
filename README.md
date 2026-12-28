@@ -45,3 +45,7 @@ for queues with jobs, schedules or counters. Waiting includes delayed jobs.
 Done, retries, expired and failed are cumulative events since database
 creation. Failed counts entries into dead letter. Missing samples are unknown.
 The default is off. The authenticated /metrics endpoint works either way.
+
+## PV support
+
+The `pv-support-email` workflow accepts private support correspondence from PV. Its `require_expiry` contract requires an absolute `expires_at` deadline on every submission. No consumer is provisioned until an email worker is available. Do not grant Chat access.

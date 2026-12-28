@@ -17,6 +17,17 @@
         "maintenance_starts_at": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
       }
     },
+    "pv-support-email": {
+      "allow_ttl": true,
+      "require_expiry": true,
+      "required": {
+        "type": "pv[.]support[.]email[.]v1",
+        "reference": "[0-9A-F]{16}",
+        "reply_to": "[^[:space:]]{1,254}",
+        "message": "(?s).+",
+        "received_at": "[0-9T:.Z-]{20,30}"
+      }
+    },
     "notification": {
       "allow_ttl": true,
       "required": {
@@ -25,6 +36,7 @@
         "kind": "[a-z][a-z0-9_]{0,62}"
       },
       "optional": {
+        "reference": "[0-9A-F]{16}",
         "notice_id": "[A-Za-z0-9_-]{43}",
         "server_id": "[1-9][0-9]{0,9}",
         "maintenance_starts_at": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",
@@ -89,7 +101,7 @@
     "spiffe://local/backup": {"consume": ["backup"]},
     "spiffe://local/game-chat": {"publish":["guild-fuel-4"],"consume":["export-game-chat","account-delete-game-chat","game-chat-revoke","guild-chat-4"]},
     "spiffe://local/session": {"publish":["game-chat-revoke"]},
-    "spiffe://local/pv": {"consume":["player-statistics-world-4"], "publish": ["game-chat-revoke","fixture-reset-world-4","broadcast", "notification", "account-export", "account-delete"]},
+    "spiffe://local/pv": {"consume":["player-statistics-world-4"], "publish": ["game-chat-revoke","fixture-reset-world-4","broadcast", "notification", "pv-support-email", "account-export", "account-delete"]},
     "spiffe://local/export": {"consume": ["account-export","export-results"], "publish":["export-game-chat","export-chat","export-world-4"]},
     "spiffe://local/erasure": {"consume": ["account-delete"], "publish": ["account-delete-game-chat","account-delete-chat", "account-delete-world-4"]},
     "spiffe://local/chat": {"publish": ["broadcast"], "consume": ["export-chat","broadcast", "notification", "account-delete-chat"]},

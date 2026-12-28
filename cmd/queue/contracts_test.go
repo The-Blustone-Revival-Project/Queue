@@ -4,6 +4,7 @@ import (
 	"blustone-queue/internal/queue"
 	"encoding/json"
 	"testing"
+	"time"
 )
 
 func TestWorkflowContracts(t *testing.T) {
@@ -43,5 +44,22 @@ func TestWorkflowContracts(t *testing.T) {
 		if cfg.Contracts[tc.q].accepts(queue.Request{Payload: json.RawMessage(tc.payload), TTL: tc.ttl, Every: tc.every}) != tc.pass {
 			t.Error(tc.q, tc.payload)
 		}
+	}
+}
+
+func TestSupportRequiresDeadlineAndPrivateFields(t *testing.T) {
+	cfg, err := config("../../config/workflows.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expiry := time.Now().AddDate(1, 0, 0)
+	r := queue.Request{Payload: json.RawMessage(`{"type":"pv.support.email.v1","reference":"0123456789ABCDEF","reply_to":"sender@example.org","message":"Need help","received_at":"2027-01-01T12:00:00Z"}`)}
+	c := cfg.Contracts["pv-support-email"]
+	if c.accepts(r) {
+		t.Fatal("missing deadline")
+	}
+	r.ExpiresAt = &expiry
+	if !c.accepts(r) || cfg.Contracts["notification"].accepts(r) {
+		t.Fatal("mail routing")
 	}
 }
