@@ -92,7 +92,9 @@
       "allow_ttl": true,
       "required": {
         "type": "world[.]supply[.]v1", "server_id": "4",
-        "authority": "[a-zA-Z0-9_-]{43}", "audience": "all|player",
+        "authority": "[a-zA-Z0-9_-]{43}", "audience": "all|player|login",
+        "starts_at": "0|[1-9][0-9]{0,9}", "ends_at": "0|[1-9][0-9]{0,9}",
+        "claim_seconds": "[1-9][0-9]{1,7}", "message": "[^<>%]{0,48}",
         "pvid": "0|[1-9][0-9]{0,9}",
         "fuel": "0|[1-9][0-9]{0,4}|100000",
         "free_manda": "0|[1-9][0-9]{0,4}|100000"

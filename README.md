@@ -55,6 +55,8 @@ The `pv-support-email` workflow accepts private support correspondence from PV. 
 The sample supply-world-4 contract allows PV to publish one world.supply.v1
 job per confirmed request. Only world 4 consumes it. Copy the contract
 and scope both ACLs and server_id per world. The producer sets a 300-second
-TTL. The payload contains an owner binding, audience (all or player),
-pvid (0 for all), fuel and free_manda as decimal strings. Acknowledgement
+TTL. The payload contains an owner binding, audience (all, player or login),
+pvid (0 for group offers), fuel, free_manda, starts_at, ends_at and
+claim_seconds as decimal strings, plus a short message (empty for default).
+Only the world evaluates the event times. Submit the job immediately. Acknowledgement
 means the world stored an offer. Players claim independently.
