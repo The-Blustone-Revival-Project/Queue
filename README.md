@@ -48,7 +48,7 @@ The default is off. The authenticated /metrics endpoint works either way.
 
 ## PV support
 
-The `pv-support-email` workflow accepts private support correspondence from PV. Its `require_expiry` contract requires an absolute `expires_at` deadline on every submission. No consumer is provisioned until an email worker is available. Do not grant Chat access.
+The `pv-support-email` workflow accepts private support correspondence from PV. Its `require_expiry` contract requires an absolute `expires_at` deadline on every submission. Only Mail consumes this queue. Use the dedicated `mail` identity from `tools/devcert -workflows` for local testing. Do not grant Chat access.
 
 ## Supply distributions
 

@@ -32,7 +32,7 @@ func main() {
 	names := []string{"server", "worker", "producer", "operator", "monitor"}
 	if *workflows {
 		path = "config/workflows.json"
-		names = []string{"server", "scheduler", "backup", "pv", "export", "erasure", "chat", "world-4", "operator", "monitor"}
+		names = []string{"server", "scheduler", "backup", "pv", "mail", "export", "erasure", "chat", "world-4", "operator", "monitor"}
 	}
 	acl, e := os.ReadFile(path)
 	must(e)

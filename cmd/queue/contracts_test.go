@@ -57,6 +57,10 @@ func TestSupportRequiresDeadlineAndPrivateFields(t *testing.T) {
 	expiry := time.Now().AddDate(1, 0, 0)
 	r := queue.Request{Payload: json.RawMessage(`{"type":"pv.support.email.v1","reference":"0123456789ABCDEF","reply_to":"sender@example.org","message":"Need help","received_at":"2027-01-01T12:00:00Z"}`)}
 	c := cfg.Contracts["pv-support-email"]
+	g := cfg.Principals["spiffe://local/mail"]
+	if len(g.Consume) != 1 || g.Consume[0] != "pv-support-email" || len(g.Publish)+len(g.Manage) != 0 || g.Metrics {
+		t.Fatal("mail must only consume support email")
+	}
 	if c.accepts(r) {
 		t.Fatal("missing deadline")
 	}
