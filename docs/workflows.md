@@ -11,10 +11,14 @@ Use the [HTTP contract](api.md) with POST /v1/{queue}/submit and an opaque Idemp
 | account-export | PV | export worker |
 | export-chat | export worker | Chat |
 | export-world-4 | export worker | example world 4 |
+| export-event-world-4 | export worker | Event |
+| export-fulfillment-world-4 | export worker | Fulfillment |
 | export-results | broker only | export worker |
 | account-delete | PV | erasure coordinator |
 | account-delete-chat | erasure coordinator | Chat |
 | account-delete-world-4 | erasure coordinator | example world 4 |
+| account-delete-event-world-4 | erasure coordinator | Event |
+| account-delete-fulfillment-world-4 | erasure coordinator | Fulfillment |
 | fixture-reset-world-4 | PV | World 4, if enabled |
 | gameplay-world-4 | World 4 | Broker routes below |
 | mypage-world-4 | gameplay subscription | PV |
@@ -22,6 +26,16 @@ Use the [HTTP contract](api.md) with POST /v1/{queue}/submit and an opaque Idemp
 | claims-world-4 | Fight Club event | Fulfillment |
 
 These are logical identities. Replace local URI SANs before use outside the development environment. The operator manages jobs without receiving their payloads. Do not share a queue between unrelated recipients. Clone the world contract and grant a separate URI for each approved server. World 4 is an illustration only.
+
+### Account participation
+
+PV's world-service registry selects recipients from world visits. Each
+participant gets a separate queue and independent receipt. For role R,
+R.export.v1 carries part_id and pvid and requires an absolute expiry.
+R.erase.v1 carries only pvid and has no scheduled expiry. Only export
+workers publish export jobs. Only erasure coordinators publish deletions.
+Grant each consumer access to its own queues. Keep these jobs separate
+from gameplay subscriptions. Verify with the Event integration test.
 
 ## Optional save reset
 

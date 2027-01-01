@@ -20,6 +20,12 @@ func TestWorkflowContracts(t *testing.T) {
 		{"guild-chat-4", `{"type":"guild.expel.v1","world":"4","guild":"7","membership":"join1","pvid":"42"}`, 300, 0, true},
 		{"guild-chat-4", `{"type":"guild.expel.v1","world":"1","guild":"7","membership":"join1","pvid":"42"}`, 300, 0, false},
 		{"guild-fuel-4", `{"type":"guild.request_fuel.v1","world":"4","guild":"7","membership":"join1","pvid":"42"}`, 120, 0, true},
+		{"account-delete-event-world-4", `{"type":"event.erase.v1","pvid":"42"}`, 0, 0, true},
+		{"export-event-world-4", `{"type":"event.export.v1","part_id":"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG","pvid":"42"}`, 300, 0, false},
+		{"account-delete-event-world-4", `{"type":"player.erasure_requested.v1","pvid":"42"}`, 0, 0, false},
+		{"account-delete-fulfillment-world-4", `{"type":"fulfillment.erase.v1","pvid":"42"}`, 0, 0, true},
+		{"export-fulfillment-world-4", `{"type":"fulfillment.export.v1","part_id":"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG","pvid":"42"}`, 300, 0, false},
+		{"account-delete-fulfillment-world-4", `{"type":"player.erasure_requested.v1","pvid":"42"}`, 0, 0, false},
 		{"account-delete-game-chat", `{"type":"game_chat.erase.v1","pvid":"42"}`, 0, 0, true},
 		{"account-delete-game-chat", `{"type":"game_chat.erase.v1","pvid":"42","discord_user_id":"123"}`, 0, 0, false},
 		{"export-game-chat", `{"type":"game_chat.export.v1","part_id":"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG","pvid":"42"}`, 300, 0, true},
@@ -51,6 +57,19 @@ func TestWorkflowContracts(t *testing.T) {
 	}
 }
 
+func TestLifecycleRouting(t *testing.T) {
+	cfg, err := config("../../config/workflows.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expiry := time.Now().Add(time.Minute)
+	for _, role := range []string{"event", "fulfillment"} {
+		name := "export-" + role + "-world-4"
+		if !cfg.Contracts[name].accepts(queue.Request{ExpiresAt: &expiry, Payload: json.RawMessage(`{"type":"` + role + `.export.v1","part_id":"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG","pvid":"42"}`)}) {
+			t.Fatal(name)
+		}
+	}
+}
 func TestSupportRequiresDeadlineAndPrivateFields(t *testing.T) {
 	cfg, err := config("../../config/workflows.json")
 	if err != nil {
