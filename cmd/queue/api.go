@@ -145,7 +145,7 @@ func (a *api) execute(r *http.Request, actor, q, role string) (any, error) {
 		if v.Completion != "" && (!a.contracts[v.Completion].CompletionOnly || !slices.Contains(a.principals[actor].Consume, v.Completion)) {
 			return nil, queue.Invalid
 		}
-		if a.contracts != nil && !a.contracts[q].accepts(v) {
+		if a.contracts != nil && (!a.contracts[q].accepts(v) || a.contracts[q].route(a.contracts, &v) != nil) {
 			return nil, queue.Invalid
 		}
 		return a.store.Submit(c, actor, q, r.Header.Get("Idempotency-Key"), v)

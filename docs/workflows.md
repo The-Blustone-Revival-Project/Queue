@@ -16,7 +16,10 @@ Use the [HTTP contract](api.md) with POST /v1/{queue}/submit and an opaque Idemp
 | account-delete-chat | erasure coordinator | Chat |
 | account-delete-world-4 | erasure coordinator | example world 4 |
 | fixture-reset-world-4 | PV | World 4, if enabled |
-| player-statistics-world-4 | World 4 | PV |
+| gameplay-world-4 | World 4 | Broker routes below |
+| mypage-world-4 | gameplay subscription | PV |
+| battles-world-4 | attack subscription | Fulfillment |
+| claims-world-4 | Fight Club event | Fulfillment |
 
 These are logical identities. Replace local URI SANs before use outside the development environment. The operator manages jobs without receiving their payloads. Do not share a queue between unrelated recipients. Clone the world contract and grant a separate URI for each approved server. World 4 is an illustration only.
 
@@ -32,11 +35,15 @@ save removal to protect a new game from redelivery. Do not schedule resets.
 
 ## Player statistics
 
-Each participating world publishes to its own player-statistics-world-ID
-queue with a one-day TTL. Only PV consumes. The mandatory string fields
-are type (player.statistics.v1), server_id, pvid, revision and snapshot
-(unpadded base64url JSON). PV replaces the projection only for a newer
-revision. Retries, reordered deliveries and lease loss cannot add counts twice.
+Each world publishes committed player.progress.v1 and fight_club.attack.v1 events.
+The first subscriber receives every revision and owns the publisher receipt.
+The second receives settled attacks only, with the private projection and revision removed.
+Destinations come exclusively from operator configuration. Both jobs are encrypted
+and inserted atomically, leased and acknowledged independently. A receipt for the
+first job says nothing about the second. Monitor dead letters on both queues.
+There is no retroactive replay when adding a subscription. Keep consumer deduplication
+beyond broker retention. Only Fulfillment and PV publish supplies. The event may
+only submit milestone claims. Grant Fulfillment notification access for pause alerts.
 
 ## Backup
 

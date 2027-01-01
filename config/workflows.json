@@ -84,10 +84,13 @@
     "account-delete-chat": {
       "required": {"type": "discord_user[.]erasure_requested[.]v1", "discord_user_id": "[1-9][0-9]{0,19}", "event_id": "[A-Za-z0-9_-]{43}", "created_at": "[0-9T:.-]{19,29}Z"}
     },
-    "player-statistics-world-4": {
-      "allow_ttl": true,
-      "required": {"type":"player[.]statistics[.]v1","server_id":"4","pvid":"[1-9][0-9]{0,9}","revision":"[1-9][0-9]{0,18}","snapshot":"[A-Za-z0-9_-]+"}
+    "gameplay-world-4": {"required": {"type": "player[.]progress[.]v1|fight_club[.]attack[.]v1", "server_id": "4", "pvid": "[1-9][0-9]{0,9}", "revision": "[1-9][0-9]{0,18}", "projection": "[A-Za-z0-9_-]+", "occurred_at": "[1-9][0-9]{0,10}"}, "optional": {"battle_id": "[1-9][0-9]{0,18}", "season": "[1-9][0-9]{0,18}", "result": "win|loss", "revenge": "true|false"}, "subscribers": [{"queue": "mypage-world-4"}, {"queue": "battles-world-4", "type": "fight_club.attack.v1", "drop": ["projection", "revision"]}]},
+    "mypage-world-4": {"required": {"type": "player[.]progress[.]v1|fight_club[.]attack[.]v1", "server_id": "4", "pvid": "[1-9][0-9]{0,9}", "revision": "[1-9][0-9]{0,18}", "projection": "[A-Za-z0-9_-]+", "occurred_at": "[1-9][0-9]{0,10}"}, "optional": {"battle_id": "[1-9][0-9]{0,18}", "season": "[1-9][0-9]{0,18}", "result": "win|loss", "revenge": "true|false"}},
+    "battles-world-4": {"required": {"type": "fight_club[.]attack[.]v1", "server_id": "4", "pvid": "[1-9][0-9]{0,9}", "occurred_at": "[1-9][0-9]{0,10}", "battle_id": "[1-9][0-9]{0,18}", "season": "[1-9][0-9]{0,18}", "result": "win|loss", "revenge": "true|false"}},
+    "grant-results-4": {
+      "completion_only":true,"required":{"type":"job[.]terminal[.]v1","job_id":"[A-Za-z0-9_-]+","outcome":"completed|expired|failed|cancelled","correlation_id":"[A-Za-z0-9_-]{43}"}
     },
+    "claims-world-4": {"required": {"type": "event[.]claim[.]v1", "server_id": "4", "pvid": "[1-9][0-9]{0,9}", "event_id": "[A-Za-z0-9_-]{1,128}", "milestone": "5|10|15|20|30|40|50|65|80|100"}},
     "supply-world-4": {
       "allow_ttl": true,
       "required": {
@@ -100,7 +103,7 @@
         "free_manda": "0|[1-9][0-9]{0,4}|100000"
       },
       "optional": {
-        "items": "[A-Za-z0-9_-]{1,64}:([1-9][0-9]{0,4}|100000)(,[A-Za-z0-9_-]+:([1-9][0-9]{0,4}|100000)){0,19}"
+        "grant_id":"[A-Za-z0-9_-]{43}", "items": "[A-Za-z0-9_-]{1,64}:([1-9][0-9]{0,4}|100000)(,[A-Za-z0-9_-]+:([1-9][0-9]{0,4}|100000)){0,19}"
       }
     },
     "fixture-reset-world-4": {
@@ -116,13 +119,15 @@
     "spiffe://local/backup": {"consume": ["backup"]},
     "spiffe://local/game-chat": {"publish":["guild-fuel-4"],"consume":["export-game-chat","account-delete-game-chat","game-chat-revoke","guild-chat-4"]},
     "spiffe://local/session": {"publish":["game-chat-revoke"]},
-    "spiffe://local/pv": {"consume":["player-statistics-world-4"], "publish": ["game-chat-revoke","supply-world-4","fixture-reset-world-4","broadcast", "notification", "pv-support-email", "account-export", "account-delete"]},
+    "spiffe://local/pv": {"consume":["mypage-world-4"], "publish": ["game-chat-revoke","supply-world-4","fixture-reset-world-4","broadcast", "notification", "pv-support-email", "account-export", "account-delete"]},
+    "spiffe://local/event": {"publish":["claims-world-4"]},
+    "spiffe://local/fulfillment": {"consume":["grant-results-4","claims-world-4","battles-world-4"],"publish":["supply-world-4","notification"]},
     "spiffe://local/mail": {"consume":["pv-support-email"]},
     "spiffe://local/export": {"consume": ["account-export","export-results"], "publish":["export-game-chat","export-chat","export-world-4"]},
     "spiffe://local/erasure": {"consume": ["account-delete"], "publish": ["account-delete-game-chat","account-delete-chat", "account-delete-world-4"]},
     "spiffe://local/chat": {"publish": ["broadcast"], "consume": ["export-chat","broadcast", "notification", "account-delete-chat"]},
-    "spiffe://local/world-4": {"publish":["guild-chat-4","player-statistics-world-4"], "consume": ["guild-fuel-4","export-world-4","account-delete-world-4","supply-world-4","fixture-reset-world-4"]},
-    "spiffe://local/operator": {"manage": ["pv-support-email","guild-fuel-4","game-chat-revoke","export-game-chat","account-delete-game-chat","guild-chat-4","player-statistics-world-4","supply-world-4","fixture-reset-world-4","export-chat","export-world-4","export-results","broadcast", "backup", "notification", "account-export", "account-delete", "account-delete-chat", "account-delete-world-4"]},
+    "spiffe://local/world-4": {"publish":["guild-chat-4","gameplay-world-4"], "consume": ["guild-fuel-4","export-world-4","account-delete-world-4","supply-world-4","fixture-reset-world-4"]},
+    "spiffe://local/operator": {"manage": ["grant-results-4","pv-support-email","guild-fuel-4","game-chat-revoke","export-game-chat","account-delete-game-chat","guild-chat-4","gameplay-world-4","mypage-world-4","battles-world-4","claims-world-4","supply-world-4","fixture-reset-world-4","export-chat","export-world-4","export-results","broadcast", "backup", "notification", "account-export", "account-delete", "account-delete-chat", "account-delete-world-4"]},
     "spiffe://local/monitor": {"metrics": true}
   }
 }

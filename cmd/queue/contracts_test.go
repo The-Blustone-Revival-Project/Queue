@@ -24,8 +24,8 @@ func TestWorkflowContracts(t *testing.T) {
 		{"account-delete-game-chat", `{"type":"game_chat.erase.v1","pvid":"42","discord_user_id":"123"}`, 0, 0, false},
 		{"export-game-chat", `{"type":"game_chat.export.v1","part_id":"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG","pvid":"42"}`, 300, 0, true},
 		{"game-chat-revoke", `{"type":"chat.revoke.v1","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`, 600, 0, true},
-		{"player-statistics-world-4", `{"type":"player.statistics.v1","server_id":"4","pvid":"42","revision":"1","snapshot":"e30"}`, 86400, 0, true},
-		{"player-statistics-world-4", `{"type":"player.statistics.v1","server_id":"1","pvid":"42","revision":"1","snapshot":"e30"}`, 86400, 0, false},
+		{"gameplay-world-4", `{"type":"player.progress.v1","server_id":"4","pvid":"42","revision":"1","projection":"e30","occurred_at":"123"}`, 0, 0, true},
+		{"gameplay-world-4", `{"type":"player.progress.v1","server_id":"1","pvid":"42","revision":"1","projection":"e30","occurred_at":"123"}`, 0, 0, false},
 		{"supply-world-4", `{"type":"world.supply.v1","message":"Thanks!","starts_at":"0","ends_at":"0","claim_seconds":"604800","server_id":"4","audience":"all","pvid":"0","fuel":"1","free_manda":"0","authority":"abcdefghijklmnopqrstuvwxyz12345678901234567"}`, 300, 0, true},
 		{"supply-world-4", `{"type":"world.supply.v1","message":"Thanks!","starts_at":"0","ends_at":"0","claim_seconds":"604800","server_id":"4","audience":"all","pvid":"0","fuel":"0","items":"GC2:3,AIRSHIP_TICKET:2","free_manda":"0","authority":"abcdefghijklmnopqrstuvwxyz12345678901234567"}`, 300, 0, true},
 		{"supply-world-4", `{"type":"world.supply.v1","message":"Thanks!","starts_at":"0","ends_at":"0","claim_seconds":"604800","server_id":"4","audience":"all","pvid":"0","fuel":"0","items":"GC2:0","free_manda":"0","authority":"abcdefghijklmnopqrstuvwxyz12345678901234567"}`, 300, 0, false},
@@ -69,5 +69,21 @@ func TestSupportRequiresDeadlineAndPrivateFields(t *testing.T) {
 	r.ExpiresAt = &expiry
 	if !c.accepts(r) || cfg.Contracts["notification"].accepts(r) {
 		t.Fatal("mail routing")
+	}
+}
+
+func TestBattleRouting(t *testing.T) {
+	c, e := config("../../config/workflows.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	p := c.Contracts["gameplay-world-4"]
+	r := queue.Request{Payload: json.RawMessage(`{"type":"fight_club.attack.v1","server_id":"4","pvid":"42","revision":"1","projection":"e30","occurred_at":"123","battle_id":"8","season":"2","result":"win","revenge":"false"}`)}
+	if !p.accepts(r) || p.route(c.Contracts, &r) != nil || len(r.Destinations) != 2 {
+		t.Fatal("routing")
+	}
+	var v map[string]string
+	if json.Unmarshal(r.Destinations[1].Payload, &v) != nil || len(v) != 8 || v["projection"] != "" || v["battle_id"] != "8" {
+		t.Fatal(v)
 	}
 }

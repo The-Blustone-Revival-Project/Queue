@@ -241,3 +241,33 @@ func TestSnapshotSeparatesEventsFromJobs(t *testing.T) {
 		t.Fatal(snapshot)
 	}
 }
+
+func TestSubscriptions(t *testing.T) {
+	s, _, _ := fixture(t)
+	r := req()
+	r.Destinations = []Destination{{"first", r.Payload}, {"other", json.RawMessage("bad")}}
+	if _, e := s.Submit(ctx, "p", "q", "test", r); e == nil {
+		t.Fatal("partial publish")
+	}
+	r.Destinations[1].Payload = json.RawMessage(`{"battle":"4"}`)
+	for i := 0; i < 2; i++ {
+		v, e := s.Submit(ctx, "p", "q", "test", r)
+		check(t, e)
+		if v.Replay != (i == 1) {
+			t.Fatal(v)
+		}
+	}
+	for _, dst := range r.Destinations {
+		d, e := s.Claim(ctx, "worker", dst.Queue, 10)
+		check(t, e)
+		if d == nil || string(d.Payload) != string(dst.Payload) {
+			t.Fatal(d)
+		}
+		check(t, s.Settle(ctx, "worker", dst.Queue, d.ID, d.Token, "ack"))
+		next, e := s.Claim(ctx, "worker", dst.Queue, 10)
+		check(t, e)
+		if next != nil {
+			t.Fatal("duplicate")
+		}
+	}
+}

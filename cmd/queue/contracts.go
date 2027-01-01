@@ -9,7 +9,13 @@ import (
 
 // Contracts are optional, deployment-defined allowlists. The broker does not
 // interpret the business meaning of an action or resolve account references.
+type Subscription struct {
+	Queue string   `json:"queue"`
+	Type  string   `json:"type,omitempty"`
+	Drop  []string `json:"drop,omitempty"`
+}
 type Contract struct {
+	Subscribers    []Subscription    `json:"subscribers,omitempty"`
 	RequireExpiry  bool              `json:"require_expiry,omitempty"`
 	CompletionOnly bool              `json:"completion_only,omitempty"`
 	Recurring      bool              `json:"recurring"`
@@ -35,6 +41,39 @@ func (p *Contract) compile() error {
 			}
 			p.patterns[name] = re
 		}
+	}
+	seen := map[string]bool{}
+	for i, s := range p.Subscribers {
+		if p.Recurring || p.AllowTTL || p.CompletionOnly || seen[s.Queue] || !queue.Name.MatchString(s.Queue) || i == 0 && s.Type != "" {
+			return queue.Invalid
+		}
+		seen[s.Queue] = true
+		for _, k := range s.Drop {
+			if p.patterns[k] == nil {
+				return queue.Invalid
+			}
+		}
+	}
+	return nil
+}
+
+func (p Contract) route(contracts map[string]Contract, r *queue.Request) error {
+	for _, s := range p.Subscribers {
+		var fields map[string]string
+		if json.Unmarshal(r.Payload, &fields) != nil {
+			return queue.Invalid
+		}
+		if s.Type != "" && s.Type != fields["type"] {
+			continue
+		}
+		for _, k := range s.Drop {
+			delete(fields, k)
+		}
+		raw, _ := json.Marshal(fields)
+		if !contracts[s.Queue].accepts(queue.Request{Payload: raw}) {
+			return queue.Invalid
+		}
+		r.Destinations = append(r.Destinations, queue.Destination{Queue: s.Queue, Payload: raw})
 	}
 	return nil
 }

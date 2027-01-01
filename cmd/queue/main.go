@@ -53,6 +53,12 @@ func config(path string) (cfg Config, err error) {
 		if !queue.Name.MatchString(q) || p.compile() != nil {
 			return cfg, queue.Invalid
 		}
+		for _, sub := range p.Subscribers {
+			dst, ok := cfg.Contracts[sub.Queue]
+			if !ok || q == sub.Queue || len(dst.Subscribers) > 0 || dst.CompletionOnly {
+				return cfg, queue.Invalid
+			}
+		}
 		cfg.Contracts[q] = p
 	}
 	for id, g := range cfg.Principals {

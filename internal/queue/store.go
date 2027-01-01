@@ -123,17 +123,22 @@ func (s *Store) open(q, id string, b []byte) ([]byte, error) {
 	return s.box.Open(nil, nil, b, []byte(q+":"+id))
 }
 
+type Destination struct {
+	Queue   string
+	Payload json.RawMessage
+}
 type Request struct {
-	ExpiresAt   *time.Time      `json:"expires_at,omitempty"`
-	Completion  string          `json:"completion_queue,omitempty"`
-	Correlation string          `json:"correlation_id,omitempty"`
-	Payload     json.RawMessage `json:"payload"`
-	At          *time.Time      `json:"at,omitempty"`
-	Priority    int             `json:"priority,omitempty"`
-	Attempts    int             `json:"max_attempts,omitempty"`
-	TTL         int64           `json:"ttl_seconds,omitempty"`
-	Every       int64           `json:"every_seconds,omitempty"`
-	Policy      string          `json:"misfire,omitempty"`
+	Destinations []Destination   `json:"-"`
+	ExpiresAt    *time.Time      `json:"expires_at,omitempty"`
+	Completion   string          `json:"completion_queue,omitempty"`
+	Correlation  string          `json:"correlation_id,omitempty"`
+	Payload      json.RawMessage `json:"payload"`
+	At           *time.Time      `json:"at,omitempty"`
+	Priority     int             `json:"priority,omitempty"`
+	Attempts     int             `json:"max_attempts,omitempty"`
+	TTL          int64           `json:"ttl_seconds,omitempty"`
+	Every        int64           `json:"every_seconds,omitempty"`
+	Policy       string          `json:"misfire,omitempty"`
 }
 type Receipt struct {
 	ID     string `json:"id"`
@@ -198,6 +203,26 @@ func (s *Store) Submit(c context.Context, actor, q, key string, r Request) (out 
 		out.ID = rand.Text()
 		if _, e = t.Exec("INSERT INTO submissions VALUES(?,?,?,?,?)", actor, q, key, digest, out.ID); e != nil {
 			return e
+		}
+		// Subscriptions are deployment policy, never supplied by publishers.
+		// Commit all deliveries with the submission. The first owns its retention key.
+		if len(r.Destinations) > 0 {
+			if r.Every != 0 || r.Completion != "" || r.ExpiresAt != nil || r.TTL != 0 {
+				return Invalid
+			}
+			for i, d := range r.Destinations {
+				id := out.ID
+				if i > 0 {
+					id = rand.Text()
+				}
+				if !Name.MatchString(d.Queue) || !json.Valid(d.Payload) || len(d.Payload) > 65536 {
+					return Invalid
+				}
+				if e := insert(t, id, d.Queue, s.seal(d.Queue, id, d.Payload), r.Priority, due, 0, r.Attempts, ""); e != nil {
+					return e
+				}
+			}
+			return nil
 		}
 		b := s.seal(q, out.ID, r.Payload)
 		if r.Every > 0 {
