@@ -75,6 +75,12 @@ and grants before enabling either producer. Keep the DM queue separate.
     {"payload":{"type":"notification.broadcast.v1","kind":"announcement","text":"Welcome to Blustone!"},"ttl_seconds":3600}
     {"payload":{"type":"notification.broadcast.v1","kind":"maintenance_started","server_id":"4"},"ttl_seconds":300}
 
+World announcements use kind `world_announcement` with text and a server ID.
+Developer platform maintenance notices use `platform_maintenance` with text only.
+Chat consumes Health observations and emits `platform_unavailable`,
+`platform_maintenance_started` and `platform_maintenance_completed`
+without text or server ID. Roll out PV and Health, then broker rules before Chat.
+
 Always set a positive TTL for broadcasts. Chat validates exact fields per
 kind and rejects private categories. Maintenance reminders also require
 maintenance_starts_at in UTC. Discord channel selection and receipts belong

@@ -9,7 +9,7 @@
       "allow_ttl": true,
       "required": {
         "type": "notification[.]broadcast[.]v1",
-        "kind": "announcement|maintenance_reminder|maintenance_started|maintenance_completed|hot_deal|time_limit_event|gvg_register|gvg_defense|gvg_offense|gvg_result"
+        "kind": "announcement|world_announcement|platform_maintenance|platform_unavailable|platform_maintenance_started|platform_maintenance_completed|maintenance_reminder|maintenance_started|maintenance_completed|hot_deal|time_limit_event|gvg_register|gvg_defense|gvg_offense|gvg_result"
       },
       "optional": {
         "server_id": "[1-9][0-9]{0,9}",
